@@ -2,10 +2,8 @@ package dev.stockman.foundation.validation.core;
 
 /**
  * Core interface for validating objects.
- *
- * @param <T> the type of object to validate
  */
-public interface Validator<T> {
+public interface Validator {
     
     /**
      * Validates the given object.
@@ -13,5 +11,5 @@ public interface Validator<T> {
      * @param target the object to validate
      * @return the result of the validation
      */
-    ValidationResult validate(T target);
+    ValidationResult validate(Object target);
 }
