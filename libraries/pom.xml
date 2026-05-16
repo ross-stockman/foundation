@@ -20,6 +20,7 @@
     <description>Shared libraries for foundation projects</description>
 
     <modules>
+        <module>foundation-json-core</module>
         <module>foundation-validation-core</module>
         <module>foundation-validation-spring</module>
     </modules>
