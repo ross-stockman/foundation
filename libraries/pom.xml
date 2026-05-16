@@ -21,6 +21,8 @@
 
     <modules>
         <module>foundation-json-core</module>
+        <module>foundation-json-jackson2</module>
+        <module>foundation-json-jackson3</module>
         <module>foundation-validation-core</module>
         <module>foundation-validation-spring</module>
     </modules>
