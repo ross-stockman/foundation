@@ -16,7 +16,7 @@
     <artifactId>samples</artifactId>
     <packaging>pom</packaging>
 
-    <name>foundation-samples</name>
+    <name>${project.groupId}:${project.artifactId}:${project.version}:${project.packaging}</name>
     <description>Code samples for foundation projects</description>
 
     <modules>

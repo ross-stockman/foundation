@@ -16,8 +16,22 @@
     <artifactId>foundation-json-jackson3</artifactId>
     <packaging>jar</packaging>
 
-    <name>foundation-json-jackson3</name>
+    <name>${project.groupId}:${project.artifactId}:${project.version}:${project.packaging}</name>
     <description>Implementation of JSON helper for Jackson 3</description>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Spring Boot Dependencies -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
 

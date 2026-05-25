@@ -16,7 +16,7 @@
     <artifactId>libraries</artifactId>
     <packaging>pom</packaging>
 
-    <name>foundation-libraries</name>
+    <name>${project.groupId}:${project.artifactId}:${project.version}:${project.packaging}</name>
     <description>Shared libraries for foundation projects</description>
 
     <modules>
@@ -25,6 +25,13 @@
         <module>foundation-json-jackson3</module>
         <module>foundation-validation-core</module>
         <module>foundation-validation-spring</module>
+        <module>foundation-test-utils</module>
+        <module>foundation-retry-api</module>
+        <module>foundation-retry-spring6</module>
+        <module>foundation-retry-spring7</module>
+        <module>foundation-arbiter</module>
+        <module>foundation-config-core</module>
+        <module>foundation-config-spring</module>
     </modules>
 
 </project>
