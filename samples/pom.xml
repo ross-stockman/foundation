@@ -8,7 +8,7 @@
 
     <parent>
         <groupId>dev.stockman</groupId>
-        <artifactId>foundation</artifactId>
+        <artifactId>foundation-parent</artifactId>
         <version>1.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
