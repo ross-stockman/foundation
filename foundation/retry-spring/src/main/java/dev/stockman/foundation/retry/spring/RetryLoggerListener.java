@@ -4,7 +4,6 @@ import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.retry.*;
-import org.springframework.util.backoff.ExponentialBackOff;
 
 class RetryLoggerListener implements RetryListener {
 
@@ -12,8 +11,7 @@ class RetryLoggerListener implements RetryListener {
 
     private final long maxAttempts;
 
-    RetryLoggerListener(ExponentialBackOff backOffPolicy) {
-        long maxRetries = backOffPolicy.getMaxAttempts();
+    RetryLoggerListener(long maxRetries) {
         this.maxAttempts = maxRetries + 1;
     }
     public void onRetryableExecution(@NonNull RetryPolicy retryPolicy, @NonNull Retryable<?> retryable, RetryState retryState) {

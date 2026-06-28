@@ -4,11 +4,13 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
 import dev.stockman.foundation.retry.api.Retry;
+import dev.stockman.foundation.retry.api.RetryException;
 import org.junit.jupiter.api.*;
 import org.mockito.Mockito;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.retry.RetryTemplate;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
@@ -19,7 +21,7 @@ import java.util.regex.Pattern;
 
 @SpringJUnitConfig(classes = RetryConfiguration.class)
 @TestPropertySource(properties = {
-        "retry.maxAttempts=2",
+        "retry.maxRetries=2",
         "retry.initialInterval=50",
         "retry.multiplier=2",
         "retry.maxInterval=1000",
@@ -56,10 +58,11 @@ public class RetryConfigurationTest {
 
             Assertions.assertAll(
                     () -> Assertions.assertEquals("No errors", retry.anonymous().call(retryableService::testString).execute()),
+                    () -> Assertions.assertEquals("No errors", retry.anonymous().call(retryableService::testString).invoke()),
                     () -> Assertions.assertEquals("No errors", retry.anonymous().call(retryableService::testString).fallback(_ -> "Fallback"))
             );
 
-            Mockito.verify(retryableService, Mockito.times(2)).testString();
+            Mockito.verify(retryableService, Mockito.times(3)).testString();
         }
 
         @Test
@@ -69,10 +72,11 @@ public class RetryConfigurationTest {
 
             Assertions.assertAll(
                     () -> Assertions.assertThrows(RuntimeException.class, () -> retry.anonymous().call(retryableService::testString).execute()),
+                    () -> Assertions.assertThrows(RuntimeException.class, () -> retry.anonymous().call(retryableService::testString).invoke()),
                     () -> Assertions.assertEquals("Fallback", retry.anonymous().call(retryableService::testString).fallback(_ -> "Fallback"))
             );
 
-            Mockito.verify(retryableService, Mockito.times(6)).testString();
+            Mockito.verify(retryableService, Mockito.times(9)).testString();
         }
 
         @Test
@@ -82,10 +86,11 @@ public class RetryConfigurationTest {
 
             Assertions.assertAll(
                     () -> Assertions.assertThrows(IllegalArgumentException.class, () -> retry.anonymous().call(retryableService::testString).execute()),
+                    () -> Assertions.assertThrows(RetryException.class, () -> retry.anonymous().call(retryableService::testString).invoke()),
                     () -> Assertions.assertEquals("Fallback", retry.anonymous().call(retryableService::testString).fallback(_ -> "Fallback"))
             );
 
-            Mockito.verify(retryableService, Mockito.times(2)).testString();
+            Mockito.verify(retryableService, Mockito.times(3)).testString();
         }
 
         @Test
@@ -95,14 +100,17 @@ public class RetryConfigurationTest {
                     .thenThrow(new RuntimeException("Test exception"))
                     .thenReturn("Retry once, then succeed")
                     .thenThrow(new RuntimeException("Test exception"))
+                    .thenReturn("Retry once, then succeed")
+                    .thenThrow(new RuntimeException("Test exception"))
                     .thenReturn("Retry once, then succeed");
 
             Assertions.assertAll(
                     () -> Assertions.assertEquals("Retry once, then succeed", retry.anonymous().call(retryableService::testString).execute()),
+                    () -> Assertions.assertEquals("Retry once, then succeed", retry.anonymous().call(retryableService::testString).invoke()),
                     () -> Assertions.assertEquals("Retry once, then succeed", retry.anonymous().call(retryableService::testString).fallback(_ -> "Fallback"))
             );
 
-            Mockito.verify(retryableService, Mockito.times(4)).testString();
+            Mockito.verify(retryableService, Mockito.times(6)).testString();
         }
 
         @Test
@@ -114,14 +122,18 @@ public class RetryConfigurationTest {
                     .thenReturn("Retry once, then succeed")
                     .thenThrow(new RuntimeException("Test exception"))
                     .thenThrow(new RuntimeException("Test exception"))
+                    .thenReturn("Retry once, then succeed")
+                    .thenThrow(new RuntimeException("Test exception"))
+                    .thenThrow(new RuntimeException("Test exception"))
                     .thenReturn("Retry once, then succeed");
 
             Assertions.assertAll(
                     () -> Assertions.assertEquals("Retry once, then succeed", retry.anonymous().call(retryableService::testString).execute()),
+                    () -> Assertions.assertEquals("Retry once, then succeed", retry.anonymous().call(retryableService::testString).invoke()),
                     () -> Assertions.assertEquals("Retry once, then succeed", retry.anonymous().call(retryableService::testString).fallback(_ -> "Fallback"))
             );
 
-            Mockito.verify(retryableService, Mockito.times(6)).testString();
+            Mockito.verify(retryableService, Mockito.times(9)).testString();
         }
 
         @Test
@@ -131,14 +143,17 @@ public class RetryConfigurationTest {
                     .thenThrow(new RuntimeException("Test exception"))
                     .thenThrow(new IllegalArgumentException("Test exception"))
                     .thenThrow(new RuntimeException("Test exception"))
+                    .thenThrow(new IllegalArgumentException("Test exception"))
+                    .thenThrow(new RuntimeException("Test exception"))
                     .thenThrow(new IllegalArgumentException("Test exception"));
 
             Assertions.assertAll(
                     () -> Assertions.assertThrows(IllegalArgumentException.class, () -> retry.anonymous().call(retryableService::testString).execute()),
+                    () -> Assertions.assertThrows(RetryException.class, () -> retry.anonymous().call(retryableService::testString).invoke()),
                     () -> Assertions.assertEquals("Fallback", retry.anonymous().call(retryableService::testString).fallback(_ -> "Fallback"))
             );
 
-            Mockito.verify(retryableService, Mockito.times(4)).testString();
+            Mockito.verify(retryableService, Mockito.times(6)).testString();
         }
 
         @Test
@@ -150,14 +165,18 @@ public class RetryConfigurationTest {
                     .thenThrow(new IllegalArgumentException("Test exception"))
                     .thenThrow(new RuntimeException("Test exception"))
                     .thenThrow(new RuntimeException("Test exception"))
+                    .thenThrow(new IllegalArgumentException("Test exception"))
+                    .thenThrow(new RuntimeException("Test exception"))
+                    .thenThrow(new RuntimeException("Test exception"))
                     .thenThrow(new IllegalArgumentException("Test exception"));
 
             Assertions.assertAll(
                     () -> Assertions.assertThrows(IllegalArgumentException.class, () -> retry.anonymous().call(retryableService::testString).execute()),
+                    () -> Assertions.assertThrows(RetryException.class, () -> retry.anonymous().call(retryableService::testString).invoke()),
                     () -> Assertions.assertEquals("Fallback", retry.anonymous().call(retryableService::testString).fallback(_ -> "Fallback"))
             );
 
-            Mockito.verify(retryableService, Mockito.times(6)).testString();
+            Mockito.verify(retryableService, Mockito.times(9)).testString();
         }
     }
 
@@ -171,10 +190,11 @@ public class RetryConfigurationTest {
 
             Assertions.assertAll(
                     () -> Assertions.assertDoesNotThrow(() -> retry.anonymous().run(retryableService::testVoid).execute()),
+                    () -> Assertions.assertDoesNotThrow(() -> retry.anonymous().run(retryableService::testVoid).invoke()),
                     () -> Assertions.assertDoesNotThrow(() -> retry.anonymous().run(retryableService::testVoid).fallback(_ -> {}))
             );
 
-            Mockito.verify(retryableService, Mockito.times(2)).testVoid();
+            Mockito.verify(retryableService, Mockito.times(3)).testVoid();
         }
 
         @Test
@@ -186,10 +206,11 @@ public class RetryConfigurationTest {
 
             Assertions.assertAll(
                     () -> Assertions.assertThrows(RuntimeException.class, () -> retry.anonymous().run(retryableService::testVoid).execute()),
+                    () -> Assertions.assertThrows(RetryException.class, () -> retry.anonymous().run(retryableService::testVoid).invoke()),
                     () -> Assertions.assertDoesNotThrow(() -> retry.anonymous().run(retryableService::testVoid).fallback(_ -> {}))
             );
 
-            Mockito.verify(retryableService, Mockito.times(6)).testVoid();
+            Mockito.verify(retryableService, Mockito.times(9)).testVoid();
         }
 
         @Test
@@ -201,10 +222,11 @@ public class RetryConfigurationTest {
 
             Assertions.assertAll(
                     () -> Assertions.assertThrows(IllegalArgumentException.class, () -> retry.anonymous().run(retryableService::testVoid).execute()),
+                    () -> Assertions.assertThrows(RetryException.class, () -> retry.anonymous().run(retryableService::testVoid).invoke()),
                     () -> Assertions.assertDoesNotThrow(() -> retry.anonymous().run(retryableService::testVoid).fallback(_ -> {}))
             );
 
-            Mockito.verify(retryableService, Mockito.times(2)).testVoid();
+            Mockito.verify(retryableService, Mockito.times(3)).testVoid();
         }
 
         @Test
@@ -214,14 +236,17 @@ public class RetryConfigurationTest {
                 throw new RuntimeException("Test exception");
             }).doAnswer(_ -> null).doAnswer(_ -> {
                 throw new RuntimeException("Test exception");
+            }).doAnswer(_ -> null).doAnswer(_ -> {
+                throw new RuntimeException("Test exception");
             }).doAnswer(_ -> null).when(retryableService).testVoid();
 
             Assertions.assertAll(
                     () -> Assertions.assertDoesNotThrow(() -> retry.anonymous().run(retryableService::testVoid).execute()),
+                    () -> Assertions.assertDoesNotThrow(() -> retry.anonymous().run(retryableService::testVoid).invoke()),
                     () -> Assertions.assertDoesNotThrow(() -> retry.anonymous().run(retryableService::testVoid).fallback(_ -> {}))
             );
 
-            Mockito.verify(retryableService, Mockito.times(4)).testVoid();
+            Mockito.verify(retryableService, Mockito.times(6)).testVoid();
         }
 
         @Test
@@ -235,14 +260,19 @@ public class RetryConfigurationTest {
                 throw new RuntimeException("Test exception");
             }).doAnswer(_ -> {
                 throw new RuntimeException("Test exception");
+            }).doAnswer(_ -> null).doAnswer(_ -> {
+                throw new RuntimeException("Test exception");
+            }).doAnswer(_ -> {
+                throw new RuntimeException("Test exception");
             }).doAnswer(_ -> null).when(retryableService).testVoid();
 
             Assertions.assertAll(
                     () -> Assertions.assertDoesNotThrow(() -> retry.anonymous().run(retryableService::testVoid).execute()),
+                    () -> Assertions.assertDoesNotThrow(() -> retry.anonymous().run(retryableService::testVoid).invoke()),
                     () -> Assertions.assertDoesNotThrow(() -> retry.anonymous().run(retryableService::testVoid).fallback(_ -> {}))
             );
 
-            Mockito.verify(retryableService, Mockito.times(6)).testVoid();
+            Mockito.verify(retryableService, Mockito.times(9)).testVoid();
         }
 
         @Test
@@ -256,14 +286,19 @@ public class RetryConfigurationTest {
                 throw new RuntimeException("Test exception");
             }).doAnswer(_ -> {
                 throw new IllegalArgumentException("Test exception");
+            }).doAnswer(_ -> {
+                throw new RuntimeException("Test exception");
+            }).doAnswer(_ -> {
+                throw new IllegalArgumentException("Test exception");
             }).when(retryableService).testVoid();
 
             Assertions.assertAll(
                     () -> Assertions.assertThrows(IllegalArgumentException.class, () -> retry.anonymous().run(retryableService::testVoid).execute()),
+                    () -> Assertions.assertThrows(RetryException.class, () -> retry.anonymous().run(retryableService::testVoid).invoke()),
                     () -> Assertions.assertDoesNotThrow(() -> retry.anonymous().run(retryableService::testVoid).fallback(_ -> {}))
             );
 
-            Mockito.verify(retryableService, Mockito.times(4)).testVoid();
+            Mockito.verify(retryableService, Mockito.times(6)).testVoid();
         }
 
         @Test
@@ -281,14 +316,21 @@ public class RetryConfigurationTest {
                 throw new RuntimeException("Test exception");
             }).doAnswer(_ -> {
                 throw new IllegalArgumentException("Test exception");
+            }).doAnswer(_ -> {
+                throw new RuntimeException("Test exception");
+            }).doAnswer(_ -> {
+                throw new RuntimeException("Test exception");
+            }).doAnswer(_ -> {
+                throw new IllegalArgumentException("Test exception");
             }).when(retryableService).testVoid();
 
             Assertions.assertAll(
                     () -> Assertions.assertThrows(IllegalArgumentException.class, () -> retry.anonymous().run(retryableService::testVoid).execute()),
+                    () -> Assertions.assertThrows(RetryException.class, () -> retry.anonymous().run(retryableService::testVoid).invoke()),
                     () -> Assertions.assertDoesNotThrow(() -> retry.anonymous().run(retryableService::testVoid).fallback(_ -> {}))
             );
 
-            Mockito.verify(retryableService, Mockito.times(6)).testVoid();
+            Mockito.verify(retryableService, Mockito.times(9)).testVoid();
 
         }
 
@@ -466,6 +508,9 @@ public class RetryConfigurationTest {
     private abstract static class RetryableService {
         public abstract String testString();
         public abstract void testVoid();
+        @Retryable
+        public abstract String testAnnotatedString();
+        public abstract void testAnnotatedVoid();
     }
 
     // Custom appender to capture log events

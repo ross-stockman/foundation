@@ -47,7 +47,7 @@ public class SpringRetryTemplateAdapter implements Retry {
         }
     }
 
-    private class SpringCallSpec<R> implements CallSpec<R> {
+    private class SpringCallSpec<R> extends CallSpec<R> {
         private final String name;
         private final Supplier<R> action;
 
@@ -78,7 +78,7 @@ public class SpringRetryTemplateAdapter implements Retry {
         }
     }
 
-    private class SpringRunSpec implements RunSpec {
+    private class SpringRunSpec extends RunSpec {
         private final String name;
         private final Runnable action;
 

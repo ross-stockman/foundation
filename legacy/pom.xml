@@ -19,6 +19,10 @@
     <name>${project.groupId}:${project.artifactId}:${project.version}:${project.packaging}</name>
     <description>Legacy libraries for foundation projects</description>
 
+    <properties>
+        <spring-boot3.version>3.5.14</spring-boot3.version>
+    </properties>
+
     <modules>
         <module>retry-spring6</module>
         <module>json-jackson2</module>

@@ -1,0 +1,19 @@
+#@Value("${retry.retryableExceptions:}") List<String> retryableExceptions,
+#@Value("${retry.nonRetryableExceptions:}") List<String> nonRetryableExceptions,
+#@Value("${retry.initialInterval:100}") int initialInterval,
+#@Value("${retry.multiplier:2}") int multiplier,
+#@Value("${retry.maxInterval:5000}") int maxInterval,
+#@Value("${retry.maxAttempts:10}") int maxAttempts,
+#@Value("${retry.jitter:10}")
+#
+
+retry:
+#  retryableExceptions: "java.lang.RuntimeException"
+#  nonRetryableExceptions: "java.lang.InterruptedException"
+  nonRetryableExceptions: "java.lang.RuntimeException"
+  retryableExceptions: "java.lang.InterruptedException"
+  initialInterval: 100
+  multiplier: 2
+  maxInterval: 5000
+  maxRetries: 3
+  jitter: 10

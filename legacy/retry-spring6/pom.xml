@@ -48,6 +48,7 @@
         <dependency>
             <groupId>org.springframework.retry</groupId>
             <artifactId>spring-retry</artifactId>
+            <scope>provided</scope>
         </dependency>
         <!-- TEST DEPENDENCIES -->
         <dependency>

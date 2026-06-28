@@ -54,7 +54,7 @@ public interface Retry {
      *
      * @param <R> The type of the result.
      */
-    interface CallSpec<R> {
+    abstract class CallSpec<R> {
         /**
          * Executes the retryable action and returns the result.
          * If the retry policy is exhausted, the last exception encountered will be thrown.
@@ -62,7 +62,22 @@ public interface Retry {
          * @return The result of the successful execution.
          * @throws Throwable or the specific error encountered during the final attempt.
          */
-        R execute() throws Throwable;
+        public abstract R execute() throws Throwable;
+
+        /**
+         * Executes the retryable action and returns the result.
+         * If the retry policy is exhausted, the last exception encountered will be thrown.
+         *
+         * @return The result of the successful execution.
+         * @throws RetryException which wraps the specific error encountered during the final attempt.
+         */
+        public R invoke() throws RetryException {
+            try {
+                return execute();
+            } catch (Throwable e) {
+                throw new RetryException(e);
+            }
+        }
 
         /**
          * Executes the retryable action. If the retry policy is exhausted,
@@ -71,20 +86,34 @@ public interface Retry {
          * @param fallback A function that accepts the final exception and returns a result of type {@code R}.
          * @return The result of the action, or the result of the fallback if retries failed.
          */
-        R fallback(Function<Throwable, R> fallback);
+        public abstract R fallback(Function<Throwable, R> fallback);
     }
 
     /**
      * Finalizing specification for void operations.
      */
-    interface RunSpec {
+    abstract class RunSpec {
         /**
          * Executes the retryable action.
          * If the retry policy is exhausted, the last exception encountered will be thrown.
          *
          * @throws Throwable or the specific error encountered during the final attempt.
          */
-        void execute() throws Throwable;
+        public abstract void execute() throws Throwable;
+
+        /**
+         * Executes the retryable action.
+         * If the retry policy is exhausted, the last exception encountered will be thrown.
+         *
+         * @throws RetryException which wraps the specific error encountered during the final attempt.
+         */
+        public void invoke() throws RetryException {
+            try {
+                execute();
+            } catch (Throwable e) {
+                throw new RetryException(e);
+            }
+        }
 
         /**
          * Executes the retryable action. If the retry policy is exhausted,
@@ -92,6 +121,6 @@ public interface Retry {
          *
          * @param fallback A consumer that accepts the final exception.
          */
-        void fallback(Consumer<Throwable> fallback);
+        public abstract void fallback(Consumer<Throwable> fallback);
     }
 }
