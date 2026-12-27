@@ -1,0 +1,73 @@
+# Foundation Retry Spring
+
+Implementation of the `retry-api` module using the core retry support in Spring Framework 7.
+
+`RetryConfiguration` provides a ready-to-use `RetryTemplate` bean. It works without any configuration, and each default can be overridden with a property.
+
+## Usage
+
+Import the configuration and wrap the template in a `SpringRetryTemplateAdapter`:
+
+```java
+import dev.stockman.foundation.retry.api.Retry;
+import dev.stockman.foundation.retry.spring.RetryConfiguration;
+import dev.stockman.foundation.retry.spring.SpringRetryTemplateAdapter;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.retry.RetryTemplate;
+
+@Configuration
+@Import(RetryConfiguration.class)
+class AppConfig {
+
+    @Bean
+    Retry retry(RetryTemplate retryTemplate) {
+        return new SpringRetryTemplateAdapter(retryTemplate);
+    }
+}
+```
+
+Then use it to run an operation:
+
+```java
+String result = retry.named("fetchData")
+        .call(() -> client.fetchData())
+        .fallback(exception -> "default value");
+```
+
+To get the same default template without a Spring context, use `new RetryFactory().create()`. Properties are not read in this case.
+
+## Defaults and overrides
+
+All properties are optional. Set only the ones you want to change.
+
+| Property | Default | Description |
+|---|---|---|
+| `retry.maxRetries` | `3` | Retries after the first attempt, so `3` means up to 4 attempts in total |
+| `retry.initialInterval` | `100` | Delay before the first retry, in milliseconds |
+| `retry.multiplier` | `2` | Whole number the delay is multiplied by after each retry |
+| `retry.maxInterval` | `5000` | Maximum delay between attempts, in milliseconds |
+| `retry.jitter` | `10` | Random variation applied to each delay, in milliseconds |
+| `retry.retryableExceptions` | empty | Exceptions to retry. Empty means every exception |
+| `retry.nonRetryableExceptions` | empty | Exceptions never to retry. Empty means none |
+
+For example, in your application's `application.yaml`:
+
+```yaml
+retry:
+  maxRetries: 5
+  nonRetryableExceptions: java.lang.IllegalArgumentException,java.lang.IllegalStateException
+```
+
+Write the property names exactly as shown. A misspelled name is ignored and the default is used.
+
+### Exceptions
+
+By default the template follows Spring's own behavior and retries every exception, including errors such as `OutOfMemoryError`.
+
+- List exceptions as fully qualified class names separated by commas. A YAML list (`- item`) is not supported.
+- Once `retry.retryableExceptions` is set, only those types and their subclasses are retried.
+- If an exception matches both properties, it is not retried.
+- Nested causes are matched too. Excluding `IllegalArgumentException` also excludes a `RuntimeException` caused by one.
+- A class name that cannot be found, or is not a `Throwable`, stops the application from starting.

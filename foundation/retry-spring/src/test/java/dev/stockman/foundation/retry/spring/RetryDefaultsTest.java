@@ -1,0 +1,115 @@
+package dev.stockman.foundation.retry.spring;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.convert.ApplicationConversionService;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.retry.RetryPolicy;
+import org.springframework.core.retry.RetryTemplate;
+import org.springframework.util.backoff.ExponentialBackOff;
+
+import java.io.IOException;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Each configuration test runs with and without the ConversionService that Spring Boot adds,
+ * because it changes how comma-separated and empty properties are converted.
+ */
+class RetryDefaultsTest {
+
+    @Test
+    @DisplayName("It should create a default template without any arguments")
+    void testFactoryDefaults() {
+        assertDefaults(new RetryFactory().create().getRetryPolicy());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("It should use the defaults when no properties are set")
+    void testNoProperties(boolean conversionService) {
+        assertDefaults(policy(conversionService, Map.of()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("It should keep the other defaults when one property is overridden")
+    void testSingleOverride(boolean conversionService) {
+        RetryPolicy policy = policy(conversionService, Map.of("retry.maxRetries", "7"));
+
+        assertBackOff(policy, 100, 5000, 2, 7, 10);
+        assertThat(policy.shouldRetry(new IOException())).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("It should override every numeric default")
+    void testNumericOverrides(boolean conversionService) {
+        RetryPolicy policy = policy(conversionService, Map.of(
+                "retry.initialInterval", "50",
+                "retry.maxInterval", "1000",
+                "retry.multiplier", "3",
+                "retry.maxRetries", "1",
+                "retry.jitter", "5"));
+
+        assertBackOff(policy, 50, 1000, 3, 1, 5);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("It should only retry the listed exceptions when inclusions are overridden")
+    void testInclusions(boolean conversionService) {
+        RetryPolicy policy = policy(conversionService, Map.of(
+                "retry.retryableExceptions", "java.io.IOException, java.lang.IllegalStateException"));
+
+        assertThat(policy.shouldRetry(new IOException())).isTrue();
+        assertThat(policy.shouldRetry(new IllegalStateException())).isTrue();
+        assertThat(policy.shouldRetry(new IllegalArgumentException())).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("It should retry everything except the listed exceptions when exclusions are overridden")
+    void testExclusions(boolean conversionService) {
+        RetryPolicy policy = policy(conversionService, Map.of(
+                "retry.nonRetryableExceptions", "java.lang.IllegalArgumentException,java.lang.IllegalStateException"));
+
+        assertThat(policy.shouldRetry(new IOException())).isTrue();
+        assertThat(policy.shouldRetry(new IllegalArgumentException())).isFalse();
+        assertThat(policy.shouldRetry(new IllegalStateException())).isFalse();
+    }
+
+    private static RetryPolicy policy(boolean conversionService, Map<String, Object> properties) {
+        try (var context = new AnnotationConfigApplicationContext()) {
+            if (conversionService) {
+                context.getBeanFactory().setConversionService(ApplicationConversionService.getSharedInstance());
+            }
+            context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("test", properties));
+            context.register(RetryConfiguration.class);
+            context.refresh();
+            return context.getBean(RetryTemplate.class).getRetryPolicy();
+        }
+    }
+
+    private static void assertDefaults(RetryPolicy policy) {
+        assertBackOff(policy, 100, 5000, 2, 3, 10);
+        assertThat(policy.shouldRetry(new RuntimeException())).isTrue();
+        assertThat(policy.shouldRetry(new IOException())).isTrue();
+        assertThat(policy.shouldRetry(new InterruptedException())).isTrue();
+        assertThat(policy.shouldRetry(new OutOfMemoryError())).isTrue();
+    }
+
+    private static void assertBackOff(RetryPolicy policy, long initialInterval, long maxInterval, double multiplier, long maxRetries, long jitter) {
+        assertThat(policy.getBackOff()).isInstanceOfSatisfying(ExponentialBackOff.class, backOff -> {
+            assertThat(backOff.getInitialInterval()).isEqualTo(initialInterval);
+            assertThat(backOff.getMaxInterval()).isEqualTo(maxInterval);
+            assertThat(backOff.getMultiplier()).isEqualTo(multiplier);
+            assertThat(backOff.getMaxAttempts()).isEqualTo(maxRetries);
+            assertThat(backOff.getJitter()).isEqualTo(jitter);
+        });
+    }
+}

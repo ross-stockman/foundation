@@ -3,32 +3,33 @@ package dev.stockman.foundation.retry.spring;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.retry.RetryListener;
-import org.springframework.core.retry.RetryPolicy;
 import org.springframework.core.retry.RetryTemplate;
-import org.springframework.resilience.retry.MethodRetryPredicate;
-import org.springframework.util.backoff.BackOff;
-import org.springframework.util.backoff.ExponentialBackOff;
+import org.springframework.util.StringUtils;
 
-import java.time.Duration;
 import java.util.List;
 
+/**
+ * Provides a default {@link RetryTemplate}. Each default can be overridden with a {@code retry.*} property.
+ * Unless overridden, every exception type is retried, which is also Spring's default.
+ */
 @Configuration
 public class RetryConfiguration {
 
+    // The exception lists are arrays because Spring only splits a comma-separated value into a
+    // List when a ConversionService is present. Arrays work with or without Spring Boot.
     @Bean
     public RetryTemplate retryTemplate(
-            @Value("${retry.retryableExceptions}") List<String> retryableExceptions,
-            @Value("${retry.nonRetryableExceptions}") List<String> nonRetryableExceptions,
-            @Value("${retry.initialInterval}") int initialInterval,
-            @Value("${retry.maxInterval}") int maxInterval,
-            @Value("${retry.multiplier}") int multiplier,
-            @Value("${retry.maxRetries}") int maxRetries,
-            @Value("${retry.jitter}") int jitter
+            @Value("${retry.retryableExceptions:}") String[] retryableExceptions,
+            @Value("${retry.nonRetryableExceptions:}") String[] nonRetryableExceptions,
+            @Value("${retry.initialInterval:" + RetryFactory.DEFAULT_INITIAL_INTERVAL + "}") int initialInterval,
+            @Value("${retry.maxInterval:" + RetryFactory.DEFAULT_MAX_INTERVAL + "}") int maxInterval,
+            @Value("${retry.multiplier:" + RetryFactory.DEFAULT_MULTIPLIER + "}") int multiplier,
+            @Value("${retry.maxRetries:" + RetryFactory.DEFAULT_MAX_RETRIES + "}") int maxRetries,
+            @Value("${retry.jitter:" + RetryFactory.DEFAULT_JITTER + "}") int jitter
     ) {
         return new RetryFactory(
-                RetryUtils.throwableList(retryableExceptions),
-                RetryUtils.throwableList(nonRetryableExceptions),
+                RetryUtils.throwableList(List.of(StringUtils.trimArrayElements(retryableExceptions))),
+                RetryUtils.throwableList(List.of(StringUtils.trimArrayElements(nonRetryableExceptions))),
                 initialInterval,
                 maxInterval,
                 multiplier,
