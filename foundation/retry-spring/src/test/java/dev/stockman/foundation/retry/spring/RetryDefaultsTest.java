@@ -7,17 +7,21 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.retry.RetryException;
 import org.springframework.core.retry.RetryPolicy;
 import org.springframework.core.retry.RetryTemplate;
 import org.springframework.util.backoff.ExponentialBackOff;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Each configuration test runs with and without the ConversionService that Spring Boot adds,
@@ -137,6 +141,37 @@ class RetryDefaultsTest {
         assertDefaults(policy(conversionService, Map.of("retry.traverseCauses", "false")));
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("It should override the timeout and keep the other defaults")
+    void testTimeoutOverride(boolean conversionService) {
+        RetryPolicy policy = policy(conversionService, Map.of("retry.timeout", "60000"));
+
+        assertThat(policy.getTimeout()).isEqualTo(Duration.ofMinutes(1));
+        assertBackOff(policy, 100, 5000, 2, 3, 10);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("It should have no time limit when the timeout is zero")
+    void testTimeoutDisabled(boolean conversionService) {
+        assertThat(policy(conversionService, Map.of("retry.timeout", "0")).getTimeout()).isEqualTo(Duration.ZERO);
+    }
+
+    @Test
+    @DisplayName("It should stop retrying when the next delay would exceed the timeout")
+    void testTimeoutStopsRetries() {
+        var attempts = new AtomicInteger();
+        // The 60 second delay is longer than the 30 second timeout, so Spring gives up without waiting.
+        var template = new RetryFactory(List.of(), List.of(), 60_000, 60_000, 1, 3, 0, 30_000, true).create();
+
+        assertThatThrownBy(() -> template.execute(() -> {
+            attempts.incrementAndGet();
+            throw new IllegalStateException("Test exception");
+        })).isInstanceOf(RetryException.class).hasCauseInstanceOf(IllegalStateException.class);
+        assertThat(attempts).hasValue(1);
+    }
+
     private static Map<String, Object> with(Map<String, Object> properties, String name, String value) {
         Map<String, Object> result = new HashMap<>(properties);
         result.put(name, value);
@@ -157,6 +192,7 @@ class RetryDefaultsTest {
 
     private static void assertDefaults(RetryPolicy policy) {
         assertBackOff(policy, 100, 5000, 2, 3, 10);
+        assertThat(policy.getTimeout()).isEqualTo(Duration.ofMinutes(5));
         assertThat(policy.shouldRetry(new RuntimeException())).isTrue();
         assertThat(policy.shouldRetry(new IOException())).isTrue();
         assertThat(policy.shouldRetry(new InterruptedException())).isTrue();

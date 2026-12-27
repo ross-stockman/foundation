@@ -26,6 +26,7 @@ public class RetryConfiguration {
             @Value("${retry.multiplier:" + RetryFactory.DEFAULT_MULTIPLIER + "}") int multiplier,
             @Value("${retry.maxRetries:" + RetryFactory.DEFAULT_MAX_RETRIES + "}") int maxRetries,
             @Value("${retry.jitter:" + RetryFactory.DEFAULT_JITTER + "}") int jitter,
+            @Value("${retry.timeout:" + RetryFactory.DEFAULT_TIMEOUT + "}") int timeout,
             @Value("${retry.traverseCauses:" + RetryFactory.DEFAULT_TRAVERSE_CAUSES + "}") boolean traverseCauses
     ) {
         return new RetryFactory(
@@ -36,6 +37,7 @@ public class RetryConfiguration {
                 multiplier,
                 maxRetries,
                 jitter,
+                timeout,
                 traverseCauses
         ).create();
     }

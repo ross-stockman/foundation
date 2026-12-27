@@ -22,6 +22,11 @@ public class RetryFactory {
     public static final int DEFAULT_MAX_RETRIES = 3;
     /** Default random variation applied to each delay, in milliseconds. */
     public static final int DEFAULT_JITTER = 10;
+    /**
+     * Default time limit for all attempts and the delays between them, in milliseconds (5 minutes).
+     * It is checked between attempts, so it never stops an attempt that is already running.
+     */
+    public static final int DEFAULT_TIMEOUT = 300_000;
     /** Default for whether nested causes are matched as well as the thrown exception. Same as Spring's default. */
     public static final boolean DEFAULT_TRAVERSE_CAUSES = true;
 
@@ -32,6 +37,7 @@ public class RetryFactory {
     private final int multiplier;
     private final int maxRetries;
     private final int jitter;
+    private final int timeout;
     private final boolean traverseCauses;
 
     /**
@@ -42,11 +48,11 @@ public class RetryFactory {
     }
 
     /**
-     * Creates a factory with custom settings that also matches nested causes.
-     * See {@link #RetryFactory(List, List, int, int, int, int, int, boolean)} for the parameters.
+     * Creates a factory with custom settings that uses the default timeout and also matches nested causes.
+     * See {@link #RetryFactory(List, List, int, int, int, int, int, int, boolean)} for the parameters.
      */
     public RetryFactory(List<Class<? extends Throwable>> retryableExceptions, List<Class<? extends Throwable>> nonRetryableExceptions, int initialInterval, int maxInterval, int multiplier, int maxRetries, int jitter) {
-        this(retryableExceptions, nonRetryableExceptions, initialInterval, maxInterval, multiplier, maxRetries, jitter, DEFAULT_TRAVERSE_CAUSES);
+        this(retryableExceptions, nonRetryableExceptions, initialInterval, maxInterval, multiplier, maxRetries, jitter, DEFAULT_TIMEOUT, DEFAULT_TRAVERSE_CAUSES);
     }
 
     /**
@@ -58,10 +64,11 @@ public class RetryFactory {
      * @param multiplier multiplier applied to the delay after each retry
      * @param maxRetries number of retries after the initial attempt
      * @param jitter random variation applied to each delay, in milliseconds
+     * @param timeout time limit for all attempts and the delays between them, in milliseconds; 0 means no limit
      * @param traverseCauses {@code true} to match the thrown exception and its nested causes,
      *                       {@code false} to match only the thrown exception
      */
-    public RetryFactory(List<Class<? extends Throwable>> retryableExceptions, List<Class<? extends Throwable>> nonRetryableExceptions, int initialInterval, int maxInterval, int multiplier, int maxRetries, int jitter, boolean traverseCauses) {
+    public RetryFactory(List<Class<? extends Throwable>> retryableExceptions, List<Class<? extends Throwable>> nonRetryableExceptions, int initialInterval, int maxInterval, int multiplier, int maxRetries, int jitter, int timeout, boolean traverseCauses) {
         this.retryableExceptions = retryableExceptions;
         this.nonRetryableExceptions = nonRetryableExceptions;
         this.initialInterval = initialInterval;
@@ -69,6 +76,7 @@ public class RetryFactory {
         this.multiplier = multiplier;
         this.maxRetries = maxRetries;
         this.jitter = jitter;
+        this.timeout = timeout;
         this.traverseCauses = traverseCauses;
     }
 
@@ -91,6 +99,7 @@ public class RetryFactory {
                 .multiplier(multiplier)
                 .maxRetries(maxRetries)
                 .jitter(Duration.ofMillis(jitter))
+                .timeout(Duration.ofMillis(timeout))
                 .build());
         retryTemplate.setRetryListener(new RetryLoggerListener(maxRetries));
         return retryTemplate;

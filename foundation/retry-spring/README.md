@@ -49,6 +49,7 @@ All properties are optional. Set only the ones you want to change.
 | `retry.multiplier` | `2` | Whole number the delay is multiplied by after each retry |
 | `retry.maxInterval` | `5000` | Maximum delay between attempts, in milliseconds |
 | `retry.jitter` | `10` | Random variation applied to each delay, in milliseconds |
+| `retry.timeout` | `300000` | Time limit for all attempts and the delays between them, in milliseconds (5 minutes). `0` means no limit |
 | `retry.retryableExceptions` | empty | Exceptions to retry. Empty means every exception |
 | `retry.nonRetryableExceptions` | empty | Exceptions never to retry. Empty means none |
 | `retry.traverseCauses` | `true` | Whether the two exception properties also match nested causes, or only the thrown exception |
@@ -62,6 +63,12 @@ retry:
 ```
 
 Write the property names exactly as shown. A misspelled name is ignored and the default is used.
+
+### Timeout
+
+The timeout limits how long retrying can go on. It is measured from the start of the first attempt and checked before each retry. If the limit has passed, or the next delay would pass it, retrying stops and the last exception is thrown.
+
+It does not stop an attempt that is already running, so set timeouts on the operation itself too, such as an HTTP client's read timeout. If a single attempt can take longer than 5 minutes, raise `retry.timeout` or it will not be retried.
 
 ### Exceptions
 
