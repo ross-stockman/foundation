@@ -16,6 +16,7 @@ Current libraries, built for Spring Boot 4, Spring Framework 7 and Jackson 3.
 | `json-core` | Interfaces for JSON serialization and deserialization |
 | `json-jackson` | Jackson 3 implementation of `json-core` |
 | `jwt-utils` | Decodes JWTs and reads their claims. Does not verify signatures |
+| [`rbac-utils`](foundation/rbac-utils/README.md) | Combines the permissions of a user's roles |
 | `retry-api` | Interfaces for retrying operations |
 | [`retry-spring`](foundation/retry-spring/README.md) | Spring Framework 7 implementation of `retry-api` |
 | [`test-utils`](foundation/test-utils/README.md) | Utilities for unit and integration tests |

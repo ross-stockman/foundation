@@ -29,6 +29,7 @@
         <module>retry-spring</module>
         <module>arbiter</module>
         <module>jwt-utils</module>
+        <module>rbac-utils</module>
     </modules>
 
 </project>
