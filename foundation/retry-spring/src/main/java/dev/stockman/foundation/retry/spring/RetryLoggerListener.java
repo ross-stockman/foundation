@@ -1,5 +1,6 @@
 package dev.stockman.foundation.retry.spring;
 
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
@@ -28,7 +29,7 @@ class RetryLoggerListener implements RetryListener {
     }
 
     @Override
-    public void onRetryableExecution(RetryPolicy retryPolicy, Retryable<?> retryable, RetryState retryState) {
+    public void onRetryableExecution(@NonNull RetryPolicy retryPolicy, Retryable<?> retryable, RetryState retryState) {
         int attempt = retryState.getRetryCount() + 1;
         String name = retryable.getName();
 
@@ -49,13 +50,13 @@ class RetryLoggerListener implements RetryListener {
     }
 
     @Override
-    public void onRetryPolicyInterruption(RetryPolicy retryPolicy, Retryable<?> retryable, RetryException exception) {
+    public void onRetryPolicyInterruption(@NonNull RetryPolicy retryPolicy, Retryable<?> retryable, RetryException exception) {
         log.warn("Retry interrupted after attempt {}/{}: {} -- {}",
                 exception.getRetryCount() + 1, maxAttempts, exception.getCause(), retryable.getName());
     }
 
     @Override
-    public void onRetryPolicyTimeout(RetryPolicy retryPolicy, Retryable<?> retryable, RetryException exception) {
+    public void onRetryPolicyTimeout(@NonNull RetryPolicy retryPolicy, Retryable<?> retryable, RetryException exception) {
         log.warn("Retry timed out after attempt {}/{}: {} -- {}",
                 exception.getRetryCount() + 1, maxAttempts, exception.getCause(), retryable.getName());
     }
