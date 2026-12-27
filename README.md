@@ -1,24 +1,64 @@
 # Foundation
 
-A consolidated repository for sample code and shared development libraries.
+Shared Java libraries for my development projects, organized as a Maven multi-module repository.
 
-## Project Structure
+Most features are split in two: a core or API module that defines the interfaces, and a separate module that implements them with a specific framework. Code that depends only on the interfaces does not need to change when the framework does.
 
-This project is organized as a Maven multi-module repository:
+## Modules
 
-- `libraries/`: Shared utility modules and libraries that can be reused across different samples.
-- `samples/`: Individual code samples, experiments, and proof-of-concepts.
-- `archive/`: Legacy code and previous projects kept for reference (ignored by Maven).
+### `foundation/`
 
-## Best Practices
+Current libraries, built for Spring Boot 4, Spring Framework 7 and Jackson 3.
 
-- **Java Version**: This project uses Java 26.
-- **Dependency Management**: Common dependency versions (like Spring Boot) are managed in the root `pom.xml`.
-- **Organization**: New utilities should be added under `libraries/`, and new demonstrations should be added under `samples/`.
-- **Modularization**: Each sample should be its own Maven module.
+| Module | Description |
+|---|---|
+| `arbiter` | Runs a task exactly once by coordinating with an external state |
+| `config-core` | Interfaces for resolving client-specific configuration properties |
+| `config-spring` | Spring Boot implementation of `config-core` |
+| `json-core` | Interfaces for JSON serialization and deserialization |
+| `json-jackson` | Jackson 3 implementation of `json-core` |
+| `jwt-utils` | Decodes JWTs and reads their claims. Does not verify signatures |
+| `retry-api` | Interfaces for retrying operations |
+| [`retry-spring`](foundation/retry-spring/README.md) | Spring Framework 7 implementation of `retry-api` |
+| [`test-utils`](foundation/test-utils/README.md) | Utilities for unit and integration tests |
+| `validation-core` | Interfaces for validating objects |
+| `validation-spring` | Spring implementation of `validation-core` |
 
-## How to add a new sample
+### `legacy/`
 
-1. Create a new directory under `samples/`.
-2. Add a `pom.xml` in that directory that inherits from `samples/pom.xml`.
-3. Register the new module in `samples/pom.xml`.
+Implementations of the same interfaces for older framework versions.
+
+| Module | Description |
+|---|---|
+| `json-jackson2` | Jackson 2 implementation of `json-core` |
+| `retry-spring6` | Spring Framework 6 implementation of `retry-api` |
+
+### `samples/`
+
+A place for code samples and experiments. It has no samples yet and is not part of the build.
+
+## Building
+
+Requires JDK 26 or later and Maven.
+
+```bash
+mvn clean test
+```
+
+To test one module along with the modules it depends on:
+
+```bash
+mvn test -pl foundation/retry-spring -am
+```
+
+## Conventions
+
+- The Java and Spring Boot versions are set in the root `pom.xml`. The Spring Boot 3 version used by the legacy modules is set in `legacy/pom.xml`.
+- New libraries go in `foundation/` and are registered in `foundation/pom.xml`.
+- Implementations for older framework versions go in `legacy/` and are registered in `legacy/pom.xml`.
+
+## Adding a sample
+
+1. Create a directory under `samples/` with a `pom.xml` that uses `samples/pom.xml` as its parent.
+2. Register the new module in `samples/pom.xml`.
+3. For the first sample, also add `samples` to the modules in the root `pom.xml`.
