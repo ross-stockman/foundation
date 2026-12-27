@@ -20,7 +20,7 @@
     <description>Legacy libraries for foundation projects</description>
 
     <properties>
-        <spring-boot3.version>3.5.14</spring-boot3.version>
+        <spring-boot3.version>3.5.16</spring-boot3.version>
     </properties>
 
     <modules>
