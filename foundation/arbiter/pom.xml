@@ -43,6 +43,7 @@
             <groupId>dev.stockman</groupId>
             <artifactId>retry-spring</artifactId>
             <version>${project.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
