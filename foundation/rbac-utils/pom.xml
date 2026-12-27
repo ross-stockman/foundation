@@ -20,6 +20,12 @@
     <description>Utility for combining role permissions</description>
 
     <dependencies>
+        <!-- Only needed by JsonRolePermissions -->
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <scope>provided</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
