@@ -30,6 +30,7 @@
         <module>arbiter</module>
         <module>config-core</module>
         <module>config-spring</module>
+        <module>jwt-utils</module>
     </modules>
 
 </project>
