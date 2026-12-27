@@ -24,15 +24,6 @@ Current libraries, built for Spring Boot 4, Spring Framework 7 and Jackson 3.
 | `validation-core` | Interfaces for validating objects |
 | `validation-spring` | Spring implementation of `validation-core` |
 
-### `legacy/`
-
-Implementations of the same interfaces for older framework versions.
-
-| Module | Description |
-|---|---|
-| `json-jackson2` | Jackson 2 implementation of `json-core` |
-| `retry-spring6` | Spring Framework 6 implementation of `retry-api` |
-
 ### `samples/`
 
 A place for code samples and experiments. It has no samples yet and is not part of the build.
@@ -53,9 +44,8 @@ mvn test -pl foundation/retry-spring -am
 
 ## Conventions
 
-- The Java and Spring Boot versions are set in the root `pom.xml`. The Spring Boot 3 version used by the legacy modules is set in `legacy/pom.xml`.
+- The Java and Spring Boot versions are set in the root `pom.xml`.
 - New libraries go in `foundation/` and are registered in `foundation/pom.xml`.
-- Implementations for older framework versions go in `legacy/` and are registered in `legacy/pom.xml`.
 
 ## Adding a sample
 

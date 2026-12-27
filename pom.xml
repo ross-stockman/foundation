@@ -156,7 +156,6 @@
 
     <modules>
         <module>foundation</module>
-        <module>legacy</module>
     </modules>
 
 </project>
