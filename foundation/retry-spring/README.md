@@ -51,6 +51,7 @@ All properties are optional. Set only the ones you want to change.
 | `retry.jitter` | `10` | Random variation applied to each delay, in milliseconds |
 | `retry.retryableExceptions` | empty | Exceptions to retry. Empty means every exception |
 | `retry.nonRetryableExceptions` | empty | Exceptions never to retry. Empty means none |
+| `retry.traverseCauses` | `true` | Whether the two exception properties also match nested causes, or only the thrown exception |
 
 For example, in your application's `application.yaml`:
 
@@ -69,5 +70,21 @@ By default the template follows Spring's own behavior and retries every exceptio
 - List exceptions as fully qualified class names separated by commas. A YAML list (`- item`) is not supported.
 - Once `retry.retryableExceptions` is set, only those types and their subclasses are retried.
 - If an exception matches both properties, it is not retried.
-- Nested causes are matched too. Excluding `IllegalArgumentException` also excludes a `RuntimeException` caused by one.
 - A class name that cannot be found, or is not a `Throwable`, stops the application from starting.
+
+### Matching nested causes
+
+By default, as in Spring, the exception properties are matched against the thrown exception and all of its nested causes. Set `retry.traverseCauses` to `false` to match only the thrown exception:
+
+```yaml
+retry:
+  traverseCauses: false
+  retryableExceptions: java.io.IOException
+```
+
+| Setting | Thrown exception | `true` (default) | `false` |
+|---|---|---|---|
+| `IOException` is retryable | `IllegalStateException` caused by `IOException` | retried | not retried |
+| `IllegalStateException` is non-retryable | `RuntimeException` caused by `IllegalStateException` | not retried | retried |
+
+With `false`, an exception that a library wraps in its own type is only matched if you list the wrapper type. This setting has no effect when both exception properties are empty, because every exception is retried.

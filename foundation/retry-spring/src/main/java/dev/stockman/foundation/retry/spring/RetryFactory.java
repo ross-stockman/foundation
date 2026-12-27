@@ -2,6 +2,7 @@ package dev.stockman.foundation.retry.spring;
 
 import org.springframework.core.retry.RetryPolicy;
 import org.springframework.core.retry.RetryTemplate;
+import org.springframework.util.ExceptionTypeFilter;
 
 import java.time.Duration;
 import java.util.List;
@@ -21,6 +22,8 @@ public class RetryFactory {
     public static final int DEFAULT_MAX_RETRIES = 3;
     /** Default random variation applied to each delay, in milliseconds. */
     public static final int DEFAULT_JITTER = 10;
+    /** Default for whether nested causes are matched as well as the thrown exception. Same as Spring's default. */
+    public static final boolean DEFAULT_TRAVERSE_CAUSES = true;
 
     private final List<Class<? extends Throwable>> retryableExceptions;
     private final List<Class<? extends Throwable>> nonRetryableExceptions;
@@ -29,12 +32,21 @@ public class RetryFactory {
     private final int multiplier;
     private final int maxRetries;
     private final int jitter;
+    private final boolean traverseCauses;
 
     /**
      * Creates a factory that uses the default settings and retries every exception type.
      */
     public RetryFactory() {
         this(List.of(), List.of(), DEFAULT_INITIAL_INTERVAL, DEFAULT_MAX_INTERVAL, DEFAULT_MULTIPLIER, DEFAULT_MAX_RETRIES, DEFAULT_JITTER);
+    }
+
+    /**
+     * Creates a factory with custom settings that also matches nested causes.
+     * See {@link #RetryFactory(List, List, int, int, int, int, int, boolean)} for the parameters.
+     */
+    public RetryFactory(List<Class<? extends Throwable>> retryableExceptions, List<Class<? extends Throwable>> nonRetryableExceptions, int initialInterval, int maxInterval, int multiplier, int maxRetries, int jitter) {
+        this(retryableExceptions, nonRetryableExceptions, initialInterval, maxInterval, multiplier, maxRetries, jitter, DEFAULT_TRAVERSE_CAUSES);
     }
 
     /**
@@ -46,8 +58,10 @@ public class RetryFactory {
      * @param multiplier multiplier applied to the delay after each retry
      * @param maxRetries number of retries after the initial attempt
      * @param jitter random variation applied to each delay, in milliseconds
+     * @param traverseCauses {@code true} to match the thrown exception and its nested causes,
+     *                       {@code false} to match only the thrown exception
      */
-    public RetryFactory(List<Class<? extends Throwable>> retryableExceptions, List<Class<? extends Throwable>> nonRetryableExceptions, int initialInterval, int maxInterval, int multiplier, int maxRetries, int jitter) {
+    public RetryFactory(List<Class<? extends Throwable>> retryableExceptions, List<Class<? extends Throwable>> nonRetryableExceptions, int initialInterval, int maxInterval, int multiplier, int maxRetries, int jitter, boolean traverseCauses) {
         this.retryableExceptions = retryableExceptions;
         this.nonRetryableExceptions = nonRetryableExceptions;
         this.initialInterval = initialInterval;
@@ -55,6 +69,7 @@ public class RetryFactory {
         this.multiplier = multiplier;
         this.maxRetries = maxRetries;
         this.jitter = jitter;
+        this.traverseCauses = traverseCauses;
     }
 
     /**
@@ -63,9 +78,14 @@ public class RetryFactory {
      */
     public RetryTemplate create() {
         var retryTemplate = new RetryTemplate();
-        retryTemplate.setRetryPolicy(RetryPolicy.builder()
-                .includes(retryableExceptions)
-                .excludes(nonRetryableExceptions)
+        var policy = RetryPolicy.builder();
+        if (traverseCauses) {
+            policy.includes(retryableExceptions).excludes(nonRetryableExceptions);
+        } else {
+            // includes() and excludes() always match nested causes, so use a predicate instead.
+            policy.predicate(new ExceptionTypeFilter(retryableExceptions, nonRetryableExceptions)::match);
+        }
+        retryTemplate.setRetryPolicy(policy
                 .delay(Duration.ofMillis(initialInterval))
                 .maxDelay(Duration.ofMillis(maxInterval))
                 .multiplier(multiplier)

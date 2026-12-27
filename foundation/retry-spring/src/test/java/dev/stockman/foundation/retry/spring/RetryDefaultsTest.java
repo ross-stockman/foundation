@@ -11,7 +11,10 @@ import org.springframework.core.retry.RetryPolicy;
 import org.springframework.core.retry.RetryTemplate;
 import org.springframework.util.backoff.ExponentialBackOff;
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -81,6 +84,63 @@ class RetryDefaultsTest {
         assertThat(policy.shouldRetry(new IOException())).isTrue();
         assertThat(policy.shouldRetry(new IllegalArgumentException())).isFalse();
         assertThat(policy.shouldRetry(new IllegalStateException())).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("It should match nested causes by default and when traverseCauses is true")
+    void testTraverseCauses(boolean conversionService) {
+        for (Map<String, Object> setting : List.<Map<String, Object>>of(Map.of(), Map.of("retry.traverseCauses", "true"))) {
+            RetryPolicy inclusions = policy(conversionService, with(setting, "retry.retryableExceptions", "java.io.IOException"));
+            assertThat(inclusions.shouldRetry(new IOException())).isTrue();
+            assertThat(inclusions.shouldRetry(new IllegalStateException(new IOException()))).isTrue();
+
+            RetryPolicy exclusions = policy(conversionService, with(setting, "retry.nonRetryableExceptions", "java.lang.IllegalStateException"));
+            assertThat(exclusions.shouldRetry(new IllegalStateException())).isFalse();
+            assertThat(exclusions.shouldRetry(new RuntimeException(new IllegalStateException()))).isFalse();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("It should only match the thrown exception when traverseCauses is false")
+    void testTopLevelOnly(boolean conversionService) {
+        Map<String, Object> setting = Map.of("retry.traverseCauses", "false");
+
+        RetryPolicy inclusions = policy(conversionService, with(setting, "retry.retryableExceptions", "java.io.IOException"));
+        assertThat(inclusions.shouldRetry(new IOException())).isTrue();
+        assertThat(inclusions.shouldRetry(new FileNotFoundException())).isTrue();
+        assertThat(inclusions.shouldRetry(new IllegalStateException(new IOException()))).isFalse();
+
+        RetryPolicy exclusions = policy(conversionService, with(setting, "retry.nonRetryableExceptions", "java.lang.IllegalStateException"));
+        assertThat(exclusions.shouldRetry(new IllegalStateException())).isFalse();
+        assertThat(exclusions.shouldRetry(new RuntimeException(new IllegalStateException()))).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("It should give exclusions priority for the thrown exception when traverseCauses is false")
+    void testTopLevelOnlyExclusionPriority(boolean conversionService) {
+        RetryPolicy policy = policy(conversionService, Map.of(
+                "retry.traverseCauses", "false",
+                "retry.retryableExceptions", "java.io.IOException",
+                "retry.nonRetryableExceptions", "java.io.FileNotFoundException"));
+
+        assertThat(policy.shouldRetry(new FileNotFoundException())).isFalse();
+        assertThat(policy.shouldRetry(new IOException(new FileNotFoundException()))).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("It should keep every other default when traverseCauses is false")
+    void testTopLevelOnlyKeepsDefaults(boolean conversionService) {
+        assertDefaults(policy(conversionService, Map.of("retry.traverseCauses", "false")));
+    }
+
+    private static Map<String, Object> with(Map<String, Object> properties, String name, String value) {
+        Map<String, Object> result = new HashMap<>(properties);
+        result.put(name, value);
+        return result;
     }
 
     private static RetryPolicy policy(boolean conversionService, Map<String, Object> properties) {

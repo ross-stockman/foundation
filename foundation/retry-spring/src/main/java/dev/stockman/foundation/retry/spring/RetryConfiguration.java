@@ -25,7 +25,8 @@ public class RetryConfiguration {
             @Value("${retry.maxInterval:" + RetryFactory.DEFAULT_MAX_INTERVAL + "}") int maxInterval,
             @Value("${retry.multiplier:" + RetryFactory.DEFAULT_MULTIPLIER + "}") int multiplier,
             @Value("${retry.maxRetries:" + RetryFactory.DEFAULT_MAX_RETRIES + "}") int maxRetries,
-            @Value("${retry.jitter:" + RetryFactory.DEFAULT_JITTER + "}") int jitter
+            @Value("${retry.jitter:" + RetryFactory.DEFAULT_JITTER + "}") int jitter,
+            @Value("${retry.traverseCauses:" + RetryFactory.DEFAULT_TRAVERSE_CAUSES + "}") boolean traverseCauses
     ) {
         return new RetryFactory(
                 RetryUtils.throwableList(List.of(StringUtils.trimArrayElements(retryableExceptions))),
@@ -34,7 +35,8 @@ public class RetryConfiguration {
                 maxInterval,
                 multiplier,
                 maxRetries,
-                jitter
+                jitter,
+                traverseCauses
         ).create();
     }
 }
