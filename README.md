@@ -13,8 +13,6 @@ Current libraries, built for Spring Boot 4, Spring Framework 7 and Jackson 3.
 | Module | Description |
 |---|---|
 | `arbiter` | Runs a task exactly once by coordinating with an external state |
-| `config-core` | Interfaces for resolving client-specific configuration properties |
-| `config-spring` | Spring Boot implementation of `config-core` |
 | `json-core` | Interfaces for JSON serialization and deserialization |
 | `json-jackson` | Jackson 3 implementation of `json-core` |
 | `jwt-utils` | Decodes JWTs and reads their claims. Does not verify signatures |
