@@ -21,7 +21,7 @@ import java.util.function.Supplier;
 
 @SpringJUnitConfig(classes = RetryConfiguration.class)
 @TestPropertySource(properties = {
-        "retry.maxAttempts=2",
+        "retry.maxRetries=2",
         "retry.initialInterval=50",
         "retry.multiplier=2",
         "retry.maxInterval=1000",

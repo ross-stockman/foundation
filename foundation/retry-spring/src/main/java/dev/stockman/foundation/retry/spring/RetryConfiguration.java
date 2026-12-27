@@ -20,11 +20,11 @@ public class RetryConfiguration {
     public RetryTemplate retryTemplate(
             @Value("${retry.retryableExceptions}") List<String> retryableExceptions,
             @Value("${retry.nonRetryableExceptions}") List<String> nonRetryableExceptions,
-            @Value("${retry.initialInterval:100}") int initialInterval,
-            @Value("${retry.maxInterval:5000}") int maxInterval,
-            @Value("${retry.multiplier:2}") int multiplier,
-            @Value("${retry.maxRetries:10}") int maxRetries,
-            @Value("${retry.jitter:10}") int jitter
+            @Value("${retry.initialInterval}") int initialInterval,
+            @Value("${retry.maxInterval}") int maxInterval,
+            @Value("${retry.multiplier}") int multiplier,
+            @Value("${retry.maxRetries}") int maxRetries,
+            @Value("${retry.jitter}") int jitter
     ) {
         return new RetryFactory(
                 RetryUtils.throwableList(retryableExceptions),
