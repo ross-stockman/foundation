@@ -62,3 +62,7 @@ mvn test -pl foundation/retry-spring -am
 1. Create a directory under `samples/` with a `pom.xml` that uses `samples/pom.xml` as its parent.
 2. Register the new module in `samples/pom.xml`.
 3. For the first sample, also add `samples` to the modules in the root `pom.xml`.
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).
