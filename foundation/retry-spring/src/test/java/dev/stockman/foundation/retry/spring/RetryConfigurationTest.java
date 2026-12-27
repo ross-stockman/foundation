@@ -1,5 +1,6 @@
 package dev.stockman.foundation.retry.spring;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
@@ -9,12 +10,15 @@ import org.junit.jupiter.api.*;
 import org.mockito.Mockito;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.retry.RetryPolicy;
 import org.springframework.core.retry.RetryTemplate;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -45,6 +49,7 @@ public class RetryConfigurationTest {
         Logger logger = (Logger) LoggerFactory.getLogger(RetryLoggerListener.class);
         logAppender = new TestLogAppender();
         logAppender.start();
+        logger.setLevel(Level.DEBUG);
         logger.addAppender(logAppender);
     }
 
@@ -340,24 +345,20 @@ public class RetryConfigurationTest {
     class RetryListener {
 
         @Test
-        @DisplayName("It should log a successful retry attempt")
+        @DisplayName("It should log a first attempt success at debug level")
         void testNoErrors() {
             Mockito.doAnswer(_ -> null).when(retryableService).testVoid();
 
             retry.named("testNoErrors").run(retryableService::testVoid).fallback(_ -> {});
 
             Mockito.verify(retryableService, Mockito.times(1)).testVoid();
-
-            var events = logAppender.getEvents().stream().map(event -> Event.toEvent(event.getFormattedMessage())).toList();
-            events.forEach(event -> Assertions.assertEquals("testNoErrors", event.retryName()));
-            events.forEach(event -> Assertions.assertEquals(3, event.maxAttempts()));
-            Assertions.assertEquals(1, events.size());
-            Assertions.assertEquals(EventType.RETRY_SUCCEEDED, events.getFirst().type());
-            Assertions.assertEquals(1, events.getFirst().attempt());
+            assertEvents(
+                    new Event(Level.DEBUG, EventType.SUCCEEDED, 1, 3, null, "testNoErrors")
+            );
         }
 
         @Test
-        @DisplayName("It should log failed attempts and policy exhaustion for retryable exceptions")
+        @DisplayName("It should warn when a retryable exception has no attempts left")
         void testRetryableException() {
             Mockito.doAnswer(_ -> {
                 throw new RuntimeException("Test exception");
@@ -366,23 +367,15 @@ public class RetryConfigurationTest {
             retry.named("testRetryableException").run(retryableService::testVoid).fallback(_ -> {});
 
             Mockito.verify(retryableService, Mockito.times(3)).testVoid();
-
-            var events = logAppender.getEvents().stream().map(event -> Event.toEvent(event.getFormattedMessage())).toList();
-            events.forEach(event -> Assertions.assertEquals("testRetryableException", event.retryName()));
-            events.forEach(event -> Assertions.assertEquals(3, event.maxAttempts()));
-            Assertions.assertEquals(4, events.size());
-            Assertions.assertEquals(EventType.RETRY_FAILED, events.get(0).type());
-            Assertions.assertEquals(EventType.RETRY_FAILED, events.get(1).type());
-            Assertions.assertEquals(EventType.RETRY_FAILED, events.get(2).type());
-            Assertions.assertEquals(EventType.POLICY_EXHAUSTED, events.get(3).type());
-            Assertions.assertEquals(1, events.get(0).attempt());
-            Assertions.assertEquals(2, events.get(1).attempt());
-            Assertions.assertEquals(3, events.get(2).attempt());
-            Assertions.assertEquals(3, events.get(3).attempt());
+            assertEvents(
+                    new Event(Level.INFO, EventType.WILL_RETRY, 1, 3, RuntimeException.class, "testRetryableException"),
+                    new Event(Level.INFO, EventType.WILL_RETRY, 2, 3, RuntimeException.class, "testRetryableException"),
+                    new Event(Level.WARN, EventType.NO_ATTEMPTS_LEFT, 3, 3, RuntimeException.class, "testRetryableException")
+            );
         }
 
         @Test
-        @DisplayName("It should log a failed attempt and policy termination for non-retryable exceptions")
+        @DisplayName("It should warn when an exception is not retryable")
         void testNonRetryableException() {
             Mockito.doAnswer(_ -> {
                 throw new IllegalArgumentException("Test exception");
@@ -391,19 +384,28 @@ public class RetryConfigurationTest {
             retry.named("testNonRetryableException").run(retryableService::testVoid).fallback(_ -> {});
 
             Mockito.verify(retryableService, Mockito.times(1)).testVoid();
-
-            var events = logAppender.getEvents().stream().map(event -> Event.toEvent(event.getFormattedMessage())).toList();
-            events.forEach(event -> Assertions.assertEquals("testNonRetryableException", event.retryName()));
-            events.forEach(event -> Assertions.assertEquals(3, event.maxAttempts()));
-            Assertions.assertEquals(2, events.size());
-            Assertions.assertEquals(EventType.RETRY_FAILED, events.get(0).type());
-            Assertions.assertEquals(EventType.POLICY_TERMINATED, events.get(1).type());
-            Assertions.assertEquals(1, events.get(0).attempt());
-            Assertions.assertEquals(1, events.get(1).attempt());
+            assertEvents(
+                    new Event(Level.WARN, EventType.NOT_RETRYABLE, 1, 3, IllegalArgumentException.class, "testNonRetryableException")
+            );
         }
 
         @Test
-        @DisplayName("It should log a failed attempt followed by a success")
+        @DisplayName("It should warn that an exception in neither list is not retryable")
+        void testUnlistedException() {
+            Mockito.doAnswer(_ -> {
+                throw new Error("Test exception");
+            }).when(retryableService).testVoid();
+
+            retry.named("testUnlistedException").run(retryableService::testVoid).fallback(_ -> {});
+
+            Mockito.verify(retryableService, Mockito.times(1)).testVoid();
+            assertEvents(
+                    new Event(Level.WARN, EventType.NOT_RETRYABLE, 1, 3, Error.class, "testUnlistedException")
+            );
+        }
+
+        @Test
+        @DisplayName("It should log a second attempt success at info level")
         void testRetryThenSuccess() {
             Mockito.doAnswer(_ -> {
                 throw new RuntimeException("Test exception");
@@ -412,19 +414,14 @@ public class RetryConfigurationTest {
             retry.named("testRetryThenSuccess").run(retryableService::testVoid).fallback(_ -> {});
 
             Mockito.verify(retryableService, Mockito.times(2)).testVoid();
-
-            var events = logAppender.getEvents().stream().map(event -> Event.toEvent(event.getFormattedMessage())).toList();
-            events.forEach(event -> Assertions.assertEquals("testRetryThenSuccess", event.retryName()));
-            events.forEach(event -> Assertions.assertEquals(3, event.maxAttempts()));
-            Assertions.assertEquals(2, events.size());
-            Assertions.assertEquals(EventType.RETRY_FAILED, events.get(0).type());
-            Assertions.assertEquals(EventType.RETRY_SUCCEEDED, events.get(1).type());
-            Assertions.assertEquals(1, events.get(0).attempt());
-            Assertions.assertEquals(2, events.get(1).attempt());
+            assertEvents(
+                    new Event(Level.INFO, EventType.WILL_RETRY, 1, 3, RuntimeException.class, "testRetryThenSuccess"),
+                    new Event(Level.INFO, EventType.SUCCEEDED, 2, 3, null, "testRetryThenSuccess")
+            );
         }
 
         @Test
-        @DisplayName("It should log two failed attempts followed by a success")
+        @DisplayName("It should log a third attempt success at info level")
         void testRetryTwiceThenSuccess() {
             Mockito.doAnswer(_ -> {
                 throw new RuntimeException("Test exception");
@@ -435,21 +432,15 @@ public class RetryConfigurationTest {
             retry.named("testRetryTwiceThenSuccess").run(retryableService::testVoid).fallback(_ -> {});
 
             Mockito.verify(retryableService, Mockito.times(3)).testVoid();
-
-            var events = logAppender.getEvents().stream().map(event -> Event.toEvent(event.getFormattedMessage())).toList();
-            events.forEach(event -> Assertions.assertEquals("testRetryTwiceThenSuccess", event.retryName()));
-            events.forEach(event -> Assertions.assertEquals(3, event.maxAttempts()));
-            Assertions.assertEquals(3, events.size());
-            Assertions.assertEquals(EventType.RETRY_FAILED, events.get(0).type());
-            Assertions.assertEquals(EventType.RETRY_FAILED, events.get(1).type());
-            Assertions.assertEquals(EventType.RETRY_SUCCEEDED, events.get(2).type());
-            Assertions.assertEquals(1, events.get(0).attempt());
-            Assertions.assertEquals(2, events.get(1).attempt());
-            Assertions.assertEquals(3, events.get(2).attempt());
+            assertEvents(
+                    new Event(Level.INFO, EventType.WILL_RETRY, 1, 3, RuntimeException.class, "testRetryTwiceThenSuccess"),
+                    new Event(Level.INFO, EventType.WILL_RETRY, 2, 3, RuntimeException.class, "testRetryTwiceThenSuccess"),
+                    new Event(Level.INFO, EventType.SUCCEEDED, 3, 3, null, "testRetryTwiceThenSuccess")
+            );
         }
 
         @Test
-        @DisplayName("It should log a failed attempt followed by policy termination")
+        @DisplayName("It should warn when the second attempt is not retryable")
         void testRetryThenNonRetryable() {
             Mockito.doAnswer(_ -> {
                 throw new RuntimeException("Test exception");
@@ -460,21 +451,14 @@ public class RetryConfigurationTest {
             retry.named("testRetryThenNonRetryable").run(retryableService::testVoid).fallback(_ -> {});
 
             Mockito.verify(retryableService, Mockito.times(2)).testVoid();
-
-            var events = logAppender.getEvents().stream().map(event -> Event.toEvent(event.getFormattedMessage())).toList();
-            events.forEach(event -> Assertions.assertEquals("testRetryThenNonRetryable", event.retryName()));
-            events.forEach(event -> Assertions.assertEquals(3, event.maxAttempts()));
-            Assertions.assertEquals(3, events.size());
-            Assertions.assertEquals(EventType.RETRY_FAILED, events.get(0).type());
-            Assertions.assertEquals(EventType.RETRY_FAILED, events.get(1).type());
-            Assertions.assertEquals(EventType.POLICY_TERMINATED, events.get(2).type());
-            Assertions.assertEquals(1, events.get(0).attempt());
-            Assertions.assertEquals(2, events.get(1).attempt());
-            Assertions.assertEquals(2, events.get(2).attempt());
+            assertEvents(
+                    new Event(Level.INFO, EventType.WILL_RETRY, 1, 3, RuntimeException.class, "testRetryThenNonRetryable"),
+                    new Event(Level.WARN, EventType.NOT_RETRYABLE, 2, 3, IllegalArgumentException.class, "testRetryThenNonRetryable")
+            );
         }
 
         @Test
-        @DisplayName("It should log two failed attempts followed by policy termination")
+        @DisplayName("It should report not retryable rather than no attempts left on the last attempt")
         void testRetryTwiceThenNonRetryable() {
             Mockito.doAnswer(_ -> {
                 throw new RuntimeException("Test exception");
@@ -487,20 +471,56 @@ public class RetryConfigurationTest {
             retry.named("testRetryTwiceThenNonRetryable").run(retryableService::testVoid).fallback(_ -> {});
 
             Mockito.verify(retryableService, Mockito.times(3)).testVoid();
+            assertEvents(
+                    new Event(Level.INFO, EventType.WILL_RETRY, 1, 3, RuntimeException.class, "testRetryTwiceThenNonRetryable"),
+                    new Event(Level.INFO, EventType.WILL_RETRY, 2, 3, RuntimeException.class, "testRetryTwiceThenNonRetryable"),
+                    new Event(Level.WARN, EventType.NOT_RETRYABLE, 3, 3, IllegalArgumentException.class, "testRetryTwiceThenNonRetryable")
+            );
+        }
 
-            var events = logAppender.getEvents().stream().map(event -> Event.toEvent(event.getFormattedMessage())).toList();
-            events.forEach(event -> Assertions.assertEquals("testRetryTwiceThenNonRetryable", event.retryName()));
-            events.forEach(event -> Assertions.assertEquals(3, event.maxAttempts()));
-            Assertions.assertEquals(4, events.size());
-            Assertions.assertEquals(EventType.RETRY_FAILED, events.get(0).type());
-            Assertions.assertEquals(EventType.RETRY_FAILED, events.get(1).type());
-            Assertions.assertEquals(EventType.RETRY_FAILED, events.get(2).type());
-            Assertions.assertEquals(EventType.POLICY_TERMINATED, events.get(3).type());
-            Assertions.assertEquals(1, events.get(0).attempt());
-            Assertions.assertEquals(2, events.get(1).attempt());
-            Assertions.assertEquals(3, events.get(2).attempt());
-            Assertions.assertEquals(3, events.get(3).attempt());
+        @Test
+        @DisplayName("It should warn when interrupted while waiting to retry")
+        void testInterrupted() {
+            Mockito.doThrow(new RuntimeException("Test exception")).when(retryableService).testVoid();
 
+            Thread.currentThread().interrupt();
+            try {
+                retry.named("testInterrupted").run(retryableService::testVoid).fallback(_ -> {});
+            } finally {
+                Thread.interrupted(); // clear the flag so it does not affect other tests
+            }
+
+            Mockito.verify(retryableService, Mockito.times(1)).testVoid();
+            assertEvents(
+                    new Event(Level.INFO, EventType.WILL_RETRY, 1, 3, RuntimeException.class, "testInterrupted"),
+                    new Event(Level.WARN, EventType.INTERRUPTED, 1, 3, RuntimeException.class, "testInterrupted")
+            );
+        }
+
+        @Test
+        @DisplayName("It should warn when the retry timeout is exceeded")
+        void testTimeout() {
+            Mockito.doThrow(new RuntimeException("Test exception")).when(retryableService).testVoid();
+
+            // The delay is longer than the timeout, so Spring gives up before the first retry.
+            var template = new RetryTemplate(RetryPolicy.builder()
+                    .maxRetries(2)
+                    .delay(Duration.ofMinutes(1))
+                    .timeout(Duration.ofSeconds(30))
+                    .build());
+            template.setRetryListener(new RetryLoggerListener(2));
+
+            new SpringRetryTemplateAdapter(template).named("testTimeout").run(retryableService::testVoid).fallback(_ -> {});
+
+            Mockito.verify(retryableService, Mockito.times(1)).testVoid();
+            assertEvents(
+                    new Event(Level.INFO, EventType.WILL_RETRY, 1, 3, RuntimeException.class, "testTimeout"),
+                    new Event(Level.WARN, EventType.TIMED_OUT, 1, 3, RuntimeException.class, "testTimeout")
+            );
+        }
+
+        private void assertEvents(Event... expected) {
+            Assertions.assertEquals(List.of(expected), logAppender.getEvents().stream().map(Event::from).toList());
         }
 
     }
@@ -528,41 +548,44 @@ public class RetryConfigurationTest {
         }
     }
 
-    enum EventType {RETRY_FAILED, RETRY_SUCCEEDED, POLICY_EXHAUSTED, POLICY_TERMINATED, OTHER}
-    record Event(String message, EventType type, Integer attempt, Integer maxAttempts, Class<?> exceptionClass, String retryName){
+    enum EventType {
+        SUCCEEDED("succeeded"),
+        WILL_RETRY("failed, will retry"),
+        NOT_RETRYABLE("failed, not retryable"),
+        NO_ATTEMPTS_LEFT("failed, no attempts left"),
+        INTERRUPTED("Retry interrupted"),
+        TIMED_OUT("Retry timed out");
 
-        static Pattern attemptPattern = Pattern.compile("(\\d+)/(\\d+)");
-        static Pattern exceptionPattern = Pattern.compile("(?:exception:|encountered:)\\s+([a-zA-Z0-9._$]+)");
+        private final String text;
 
-        public static Event toEvent(String log) {
-            String message = log.substring(0, log.indexOf('.') + 1);
-            String retryName = log.substring(log.lastIndexOf(' ') + 1);
-
-            Matcher matcher = attemptPattern.matcher(message);
-            int currentAttempt = 0;
-            int maxAttempts = 0;
-            if (matcher.find()) {
-                currentAttempt = Integer.parseInt(matcher.group(1));
-                maxAttempts = Integer.parseInt(matcher.group(2));
-            }
-            Matcher exMatcher = exceptionPattern.matcher(log);
-            Class<?> exceptionClass = null;
-            if (exMatcher.find()) {
-                exceptionClass = RetryUtils.convertToThrowableClass(exMatcher.group(1));
-            }
-
-            EventType type = EventType.OTHER;
-            if (message.startsWith("Retry policy exhausted after")) {
-                type = EventType.POLICY_EXHAUSTED;
-            } else if (message.startsWith("Retry policy terminated after")) {
-                type = EventType.POLICY_TERMINATED;
-            } else if (message.endsWith("failed.")) {
-                type = EventType.RETRY_FAILED;
-            } else if (message.endsWith("succeeded.")) {
-                type = EventType.RETRY_SUCCEEDED;
-            }
-
-            return new Event(message, type, currentAttempt, maxAttempts, exceptionClass, retryName);
+        EventType(String text) {
+            this.text = text;
         }
-    };
+    }
+
+    record Event(Level level, EventType type, int attempt, int maxAttempts, Class<?> exceptionClass, String retryName) {
+
+        private static final Pattern ATTEMPT = Pattern.compile("(\\d+)/(\\d+)");
+        private static final Pattern EXCEPTION = Pattern.compile(": ([a-zA-Z0-9._$]+): ");
+
+        static Event from(ILoggingEvent event) {
+            String message = event.getFormattedMessage();
+            EventType type = Arrays.stream(EventType.values())
+                    .filter(candidate -> message.contains(candidate.text))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("Unexpected log message: " + message));
+
+            Matcher attempt = ATTEMPT.matcher(message);
+            Assertions.assertTrue(attempt.find(), message);
+            Matcher exception = EXCEPTION.matcher(message);
+
+            return new Event(
+                    event.getLevel(),
+                    type,
+                    Integer.parseInt(attempt.group(1)),
+                    Integer.parseInt(attempt.group(2)),
+                    exception.find() ? RetryUtils.convertToThrowableClass(exception.group(1)) : null,
+                    message.substring(message.lastIndexOf(' ') + 1));
+        }
+    }
 }
