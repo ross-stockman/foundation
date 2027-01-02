@@ -80,6 +80,74 @@ public class RetryFactory {
         this.traverseCauses = traverseCauses;
     }
 
+    /** Returns a builder initialized with the factory defaults. */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /** Builder for a retry template with selectively customized settings. Intervals and timeout are in milliseconds. */
+    public static class Builder {
+        private List<Class<? extends Throwable>> retryableExceptions = List.of();
+        private List<Class<? extends Throwable>> nonRetryableExceptions = List.of();
+        private int initialInterval = DEFAULT_INITIAL_INTERVAL;
+        private int maxInterval = DEFAULT_MAX_INTERVAL;
+        private int multiplier = DEFAULT_MULTIPLIER;
+        private int maxRetries = DEFAULT_MAX_RETRIES;
+        private int jitter = DEFAULT_JITTER;
+        private int timeout = DEFAULT_TIMEOUT;
+        private boolean traverseCauses = DEFAULT_TRAVERSE_CAUSES;
+
+        public Builder retryableExceptions(List<Class<? extends Throwable>> retryableExceptions) {
+            this.retryableExceptions = List.copyOf(retryableExceptions);
+            return this;
+        }
+
+        public Builder nonRetryableExceptions(List<Class<? extends Throwable>> nonRetryableExceptions) {
+            this.nonRetryableExceptions = List.copyOf(nonRetryableExceptions);
+            return this;
+        }
+
+        public Builder initialInterval(int initialInterval) {
+            this.initialInterval = initialInterval;
+            return this;
+        }
+
+        public Builder maxInterval(int maxInterval) {
+            this.maxInterval = maxInterval;
+            return this;
+        }
+
+        public Builder multiplier(int multiplier) {
+            this.multiplier = multiplier;
+            return this;
+        }
+
+        public Builder maxRetries(int maxRetries) {
+            this.maxRetries = maxRetries;
+            return this;
+        }
+
+        public Builder jitter(int jitter) {
+            this.jitter = jitter;
+            return this;
+        }
+
+        public Builder timeout(int timeout) {
+            this.timeout = timeout;
+            return this;
+        }
+
+        public Builder traverseCauses(boolean traverseCauses) {
+            this.traverseCauses = traverseCauses;
+            return this;
+        }
+
+        public RetryTemplate build() {
+            return new RetryFactory(retryableExceptions, nonRetryableExceptions, initialInterval, maxInterval,
+                    multiplier, maxRetries, jitter, timeout, traverseCauses).create();
+        }
+    }
+
     /**
      * Creates a new RetryTemplate instance.
      * @return a new RetryTemplate instance

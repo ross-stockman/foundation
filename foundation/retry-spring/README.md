@@ -38,6 +38,15 @@ String result = retry.named("fetchData")
 
 To get the same default template without a Spring context, use `new RetryFactory().create()`. Properties are not read in this case.
 
+For programmatic customization, use the factory builder. Unspecified settings retain their defaults:
+
+```java
+RetryTemplate template = RetryFactory.builder()
+        .maxRetries(5)
+        .retryableExceptions(List.of(IOException.class))
+        .build();
+```
+
 ## Defaults and overrides
 
 All properties are optional. Set only the ones you want to change.

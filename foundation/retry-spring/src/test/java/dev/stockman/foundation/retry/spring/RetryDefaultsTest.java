@@ -35,6 +35,33 @@ class RetryDefaultsTest {
         assertDefaults(new RetryFactory().create().getRetryPolicy());
     }
 
+    @Test
+    void testBuilderDefaultsAndSingleOverride() {
+        assertDefaults(RetryFactory.builder().build().getRetryPolicy());
+        var policy = RetryFactory.builder().maxRetries(7).build().getRetryPolicy();
+        assertBackOff(policy, 100, 5000, 2, 7, 10);
+        assertThat(policy.getTimeout()).isEqualTo(Duration.ofMinutes(5));
+        assertThat(policy.shouldRetry(new IOException())).isTrue();
+    }
+
+    @Test
+    void testBuilderOverrides() {
+        var builder = RetryFactory.builder()
+                .retryableExceptions(List.of(IOException.class))
+                .nonRetryableExceptions(List.of(FileNotFoundException.class))
+                .initialInterval(50).maxInterval(1000).multiplier(3).maxRetries(1)
+                .jitter(5).timeout(0).traverseCauses(false);
+        RetryTemplate template = builder.build();
+        builder.maxRetries(2).retryableExceptions(List.of(IllegalStateException.class));
+        var policy = template.getRetryPolicy();
+
+        assertBackOff(policy, 50, 1000, 3, 1, 5);
+        assertThat(policy.getTimeout()).isEqualTo(Duration.ZERO);
+        assertThat(policy.shouldRetry(new IOException())).isTrue();
+        assertThat(policy.shouldRetry(new FileNotFoundException())).isFalse();
+        assertThat(policy.shouldRetry(new IllegalStateException(new IOException()))).isFalse();
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     @DisplayName("It should use the defaults when no properties are set")
